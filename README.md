@@ -19,6 +19,10 @@
 - **Visual Dark Neon:** Interface estilizada com a paleta *Noite Neon / Show de Palavras*.
 - **Controle de rodadas:** Fases sincronizadas entre todos os jogadores (criação de blefe, votação e resultado).
 
+## ✍️ Erros propositais
+
+Algumas definições verdadeiras têm pequenos erros de português de propósito. Assim elas se parecem com as respostas escritas pelos jogadores e ficam mais difíceis de identificar.
+
 ## 🛠️ Tecnologias Utilizadas
 
 - **Back-end:** Python, Flask e Flask-SocketIO
