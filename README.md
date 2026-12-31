@@ -41,5 +41,3 @@ Projeto desenvolvido com auxílio de inteligência artificial.
 Minha parte: idealização das regras e mecânicas, escolha da identidade visual (Noite Neon / Show de Palavras), testes em grupo, correção de bugs e integração/publicação do código.
 
 Desenvolvido por Arthur Pitanga 🚀
-   ```bash
-   git clone [https://github.com/SEU-USUARIO/SEU-REPOSIORIO.git](https://github.com/SEU-USUARIO/SEU-REPOSITORIO.git)
