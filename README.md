@@ -26,6 +26,20 @@
 
 ## 📦 Como Rodar Localmente
 
-1. Clone este repositório:
+
+```bash
+git clone https://github.com/arthurpitangajere-ux/jogo_blefe_web.git
+cd jogo_blefe_web
+pip install -r requirements.txt
+python app.py
+```
+
+Depois, abra no navegador o endereço que aparecer no terminal.
+
+## 🤖 Uso de IA
+Projeto desenvolvido com auxílio de inteligência artificial.
+Minha parte: idealização das regras e mecânicas, escolha da identidade visual (Noite Neon / Show de Palavras), testes em grupo, correção de bugs e integração/publicação do código.
+
+Desenvolvido por Arthur Pitanga 🚀
    ```bash
-   git clone [https://github.com/SEU-USUARIO/SEU-REPOSITORIO.git](https://github.com/SEU-USUARIO/SEU-REPOSITORIO.git)
+   git clone [https://github.com/SEU-USUARIO/SEU-REPOSIORIO.git](https://github.com/SEU-USUARIO/SEU-REPOSITORIO.git)
