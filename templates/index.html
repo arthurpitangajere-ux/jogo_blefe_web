@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jogo do Blefe</title>
+  <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Inter:wght@600;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Inter', sans-serif; background: #16122B; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; color: #0F172A; }
+    .notebook { position: relative; width: 100%; max-width: 960px; background-color: #F8FAFC; background-image: linear-gradient(to right, #e2e8f0 1px, transparent 1px), linear-gradient(to bottom, #e2e8f0 1px, transparent 1px); background-size: 26px 26px; border-radius: 6px; padding: 36px 40px 40px 76px; box-shadow: 0 20px 50px rgba(0,0,0,0.55); transform: rotate(-0.6deg); }
+    .holes { position: absolute; left: 20px; top: 24px; bottom: 24px; display: flex; flex-direction: column; justify-content: space-between; }
+    .hole { width: 18px; height: 18px; background: #16122B; border-radius: 50%; box-shadow: inset 0 2px 4px rgba(0,0,0,0.55); }
+    .header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 28px; }
+    .word-title { font-family: 'Fredoka', sans-serif; font-size: 2.8rem; font-weight: 700; text-transform: uppercase; background: linear-gradient(transparent 62%, #10B981 62%, #10B981 96%, transparent 96%); padding: 0 6px; overflow-wrap: anywhere; }
+    .word-class { font-size: 1.25rem; font-weight: 800; margin-left: 8px; }
+    .round-badge { border: 4px solid #10B981; border-radius: 50%; min-width: 124px; height: 84px; padding: 0 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; transform: rotate(-4deg); background: rgba(255,255,255,0.8); color: #6366F1; }
+    .round-badge span { font-size: 0.72rem; font-weight: 800; letter-spacing: 1px; }
+    .round-badge strong { font-family: 'Fredoka', sans-serif; font-size: 1.7rem; line-height: 1.05; }
+    .timer-wrapper { display: flex; flex-direction: column; align-items: center; margin-left: auto; }
+    .timer-circle { width: 116px; height: 116px; border-radius: 50%; background: conic-gradient(#10B981 var(--pct, 100%), #e2e8f0 0%); display: flex; align-items: center; justify-content: center; border: 3px solid #0F172A; box-shadow: 0 6px 14px rgba(0,0,0,0.2); }
+    .timer-inner { width: 92px; height: 92px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; font-family: 'Fredoka', sans-serif; font-size: 1.7rem; font-weight: 700; }
+    .timer-label { font-size: 0.78rem; font-weight: 800; color: #6366F1; margin-top: 6px; text-transform: uppercase; }
+    .countdown-banner { margin-top: 16px; font-family: 'Fredoka', sans-serif; font-size: 2rem; font-weight: 700; color: #059669; background: rgba(16,185,129,0.14); border: 3px dashed #10B981; padding: 10px 20px; border-radius: 10px; display: inline-block; }
+    .main-grid { display: flex; gap: 24px; align-items: flex-start; }
+    .content-col { flex: 1; min-width: 0; }
+    input, textarea { width: 100%; padding: 14px 16px; font-size: 1.05rem; font-family: inherit; font-weight: 600; border: 3px solid #0F172A; border-radius: 10px; background: #fff; color: #0F172A; margin-bottom: 14px; }
+    input:disabled, textarea:disabled { background: #e2e8f0; color: #64748b; border-color: #94a3b8; cursor: not-allowed; }
+    .btn { background: #6366F1; color: #fff; border: 3px solid #0F172A; padding: 12px 26px; font-size: 1.05rem; font-weight: 800; border-radius: 10px; cursor: pointer; box-shadow: 4px 4px 0 #0F172A; }
+    .btn:disabled { background: #94a3b8; cursor: not-allowed; box-shadow: 2px 2px 0 #475569; }
+    .btn:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: 2px 2px 0 #0F172A; }
+    .btn.green { background: #10B981; }
+    .btn.orange { background: #f97316; }
+    .btn.red { background: #ef4444; }
+    .btn.gray { background: #f1f5f9; color: #0F172A; }
+    .rodadas-selector { margin-bottom: 20px; padding: 12px 14px; background: rgba(255,255,255,0.85); border: 2px dashed #6366F1; border-radius: 10px; }
+    .rodadas-titulo { font-size: 0.9rem; font-weight: 800; color: #6366F1; text-transform: uppercase; margin-bottom: 10px; }
+    .linha { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .btn-limite { padding: 8px 14px; font-size: 0.92rem; }
+    .contador { font-size: 1.05rem; font-weight: 800; color: #6366F1; }
+    .status-msg { margin-top: 10px; font-weight: 800; font-size: 1.05rem; color: #6366F1; }
+    .status-msg.error { color: #ef4444; }
+    .validar-col { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 96px; }
+    .btn-validar { min-width: 120px; min-height: 48px; padding: 10px 18px; font-size: 1rem; touch-action: manipulation; }
+    .validar-count { font-size: 0.82rem; font-weight: 800; color: #6366F1; }
+    .option-card { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; cursor: pointer; padding: 10px; border-radius: 10px; border: 2px solid transparent; }
+    .option-card:hover { background: rgba(99,102,241,0.08); }
+    .option-card.selecionada { background: rgba(99,102,241,0.14); border-color: #6366F1; }
+    .option-card.oficial { background: rgba(16,185,129,0.18); border-color: #10B981; }
+    .option-letter { width: 48px; height: 48px; min-width: 48px; display: flex; align-items: center; justify-content: center; font-family: 'Fredoka', sans-serif; font-size: 1.8rem; font-weight: 700; color: #fff; background: #4338ca; border-radius: 6px; box-shadow: 3px 3px 0 #0F172A; }
+    .letter-A { background: #6366F1; } .letter-B { background: #10B981; } .letter-C { background: #0f766e; }
+    .letter-D { background: #3b82f6; } .letter-E { background: #4f46e5; } .letter-F { background: #f59e0b; }
+    .letter-G { background: #8b5cf6; } .letter-H { background: #ef4444; } .letter-I { background: #06b6d4; }
+    .option-body { flex: 1; min-width: 0; }
+    .option-text { font-size: 1.1rem; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+    .validado { font-size: 0.82rem; font-weight: 800; color: #10B981; margin-top: 2px; }
+    .meta-tags { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; max-width: 45%; }
+    .votos-box { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 0.85rem; font-weight: 800; color: #6366F1; }
+    .voto-chip { background: #e0e7ff; color: #4338ca; border: 2px solid #6366F1; padding: 2px 8px; border-radius: 6px; font-size: 0.78rem; }
+    .author-badge { padding: 4px 10px; border-radius: 4px; font-size: 0.76rem; font-weight: 800; color: #fff; text-transform: uppercase; box-shadow: 2px 2px 0 #0F172A; background: #6366F1; }
+    .author-badge.verdadeira { background: #10B981; }
+    .resumo-pontos { margin-top: 18px; padding: 14px 16px; background: rgba(255,255,255,0.9); border: 3px solid #0F172A; border-radius: 10px; box-shadow: 4px 4px 0 #0F172A; }
+    .resumo-titulo { font-family: 'Fredoka', sans-serif; font-size: 1.25rem; font-weight: 700; color: #6366F1; margin-bottom: 10px; text-transform: uppercase; }
+    .ponto-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px; margin-bottom: 6px; background: #ecfdf5; border: 2px solid #6ee7b7; border-radius: 8px; font-size: 0.95rem; }
+    .ponto-badge { background: #10B981; color: #fff; font-family: 'Fredoka', sans-serif; padding: 3px 10px; border-radius: 999px; border: 2px solid #0F172A; white-space: nowrap; }
+    .podio-grid { display: flex; align-items: flex-end; justify-content: center; gap: 18px; margin: 22px 0 24px; flex-wrap: wrap; }
+    .podio-card { flex: 1; min-width: 150px; max-width: 240px; text-align: center; border: 3px solid #0F172A; border-radius: 12px; padding: 18px 14px; box-shadow: 5px 5px 0 #0F172A; }
+    .podio-1 { background: #fef08a; min-height: 195px; order: 2; }
+    .podio-2 { background: #e2e8f0; min-height: 165px; order: 1; }
+    .podio-3 { background: #fed7aa; min-height: 145px; order: 3; }
+    .podio-pos { font-family: 'Fredoka', sans-serif; font-size: 1.9rem; font-weight: 700; margin-bottom: 6px; }
+    .podio-nome { font-family: 'Fredoka', sans-serif; font-size: 1.45rem; font-weight: 700; overflow-wrap: anywhere; }
+    .podio-pts { font-size: 1.1rem; font-weight: 800; color: #6366F1; margin-top: 6px; }
+    .perdedor-box { background: #fee2e2; border: 3px solid #ef4444; border-radius: 10px; padding: 14px 18px; text-align: center; font-size: 1.15rem; font-weight: 800; color: #991b1b; margin-bottom: 20px; }
+    .players-bar { margin-top: 24px; padding-top: 14px; border-top: 2px dashed #cbd5e1; font-size: 0.95rem; display: flex; gap: 18px; flex-wrap: wrap; }
+    .player-pill { position: relative; display: inline-flex; align-items: center; gap: 4px; }
+    .float-pts { position: absolute; top: -22px; right: -8px; font-family: 'Fredoka', sans-serif; color: #059669; background: #d1fae5; border: 2px solid #10B981; border-radius: 999px; padding: 0 7px; pointer-events: none; animation: floatUp 1.8s ease-out forwards; }
+    @keyframes floatUp { 0% { opacity: 0; transform: translateY(10px); } 20%, 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-28px); } }
+    .letras { text-align: right; font-size: 0.8rem; color: #64748b; margin: -10px 0 6px; }
+    #btn-som { position: fixed; right: 12px; bottom: 12px; z-index: 10; width: 48px; height: 48px; font-size: 1.3rem; border: 3px solid #0F172A; border-radius: 50%; background: #fff; cursor: pointer; box-shadow: 3px 3px 0 #0F172A; }
+    .hidden { display: none !important; }
+
+    @media (max-width: 640px) {
+      body { padding: 8px; align-items: flex-start; }
+      .notebook { padding: 20px 14px; transform: none; }
+      .holes { display: none; }
+      .word-title { font-size: 2rem; }
+      .round-badge { min-width: 96px; height: 68px; }
+      .main-grid { flex-direction: column-reverse; align-items: stretch; gap: 12px; }
+      .timer-wrapper { margin: 0 auto; }
+      .timer-circle { width: 84px; height: 84px; }
+      .timer-inner { width: 66px; height: 66px; font-size: 1.3rem; }
+      .option-card { flex-wrap: wrap; gap: 10px; padding: 8px 4px; }
+      .option-letter { width: 38px; height: 38px; min-width: 38px; font-size: 1.4rem; }
+      .option-text { font-size: 1rem; }
+      .meta-tags { max-width: 100%; width: 100%; }
+      .validar-col { flex-direction: row; width: 100%; gap: 12px; }
+      .btn-validar { flex: 1; min-height: 52px; }
+      .notebook { padding-bottom: 80px; }
+    }
+  </style>
+</head>
+<body>
+  <button id="btn-som" type="button" aria-label="Ligar ou desligar o som">🔊</button>
+  <div class="notebook">
+    <div class="holes">
+      <div class="hole"></div><div class="hole"></div><div class="hole"></div><div class="hole"></div>
+      <div class="hole"></div><div class="hole"></div><div class="hole"></div><div class="hole"></div>
+    </div>
+
+    <div id="tela-login">
+      <h1 class="word-title" style="display:inline-block; margin-bottom:24px;">JOGO DO BLEFE</h1>
+      <input type="text" id="input-nome" maxlength="20" placeholder="Insira seu nome" />
+      <button class="btn" onclick="entrar()">Jogar</button>
+      <p id="erro-entrada" class="status-msg error"></p>
+    </div>
+
+    <div id="tela-jogo" class="hidden">
+      <p id="aviso-conexao" class="status-msg error hidden">Conexão perdida. Reconectando...</p>
+      <div class="header">
+        <div>
+          <span class="word-title" id="ui-palavra">AGUARDANDO</span>
+          <span class="word-class" id="ui-classe">(lobby)</span>
+        </div>
+        <div class="round-badge"><span>RODADA</span><strong id="ui-rodada">00/12</strong></div>
+      </div>
+
+      <div class="main-grid">
+        <div class="content-col">
+          <div id="fase-lobby">
+            <div class="rodadas-selector">
+              <div class="rodadas-titulo">Limite de rodadas da partida</div>
+              <div class="linha">
+                <button id="btn-lim-12" class="btn btn-limite" onclick="definirLimite(12)">⚡ Rápida (12)</button>
+                <button id="btn-lim-16" class="btn btn-limite gray" onclick="definirLimite(16)">⚖️ Intermediária (16)</button>
+                <button id="btn-lim-25" class="btn btn-limite gray" onclick="definirLimite(25)">🏆 Completa (25)</button>
+              </div>
+            </div>
+            <p style="font-size:1.15rem; margin-bottom:18px;">Aguardando jogadores ficarem prontos (máximo de 8)...</p>
+            <div class="linha">
+              <button id="btn-pronto" class="btn green" onclick="emitir('toggle_pronto')">Pronto</button>
+              <span id="contador-prontos" class="contador"></span>
+            </div>
+            <div class="countdown-banner contagem hidden"></div>
+          </div>
+
+          <div id="fase-escrever" class="hidden">
+            <textarea id="input-blefe" rows="3" maxlength="200" placeholder="Escreva o que você acha que significa (ou invente um blefe convincente)..."></textarea>
+            <div id="contador-letras" class="letras">0/200</div>
+            <p id="contador-envios" class="contador" style="margin-bottom:10px;"></p>
+            <button id="btn-enviar-resposta" class="btn" onclick="enviarResposta()">Enviar Resposta</button>
+            <button id="btn-cancelar-resposta" class="btn orange hidden" onclick="emitir('cancelar_resposta')">Cancelar envio</button>
+            <p id="status-escrever" class="status-msg"></p>
+          </div>
+
+          <div id="fase-opcoes" class="hidden">
+            <div id="lista-opcoes"></div>
+            <div id="area-confirmar-voto" class="hidden" style="margin-top:12px;">
+              <p id="contador-votos" class="contador" style="margin-bottom:10px;"></p>
+              <button id="btn-confirmar-voto" class="btn" onclick="confirmarVoto()" disabled>Confirmar voto</button>
+            </div>
+            <p id="status-voto" class="status-msg"></p>
+            <div id="area-resumo-pontos" class="resumo-pontos hidden">
+              <div class="resumo-titulo">✨ Pontos ganhos nesta rodada</div>
+              <div id="lista-resumo-pontos"></div>
+            </div>
+            <div id="area-proxima" class="hidden" style="margin-top:18px;">
+              <div class="linha">
+                <button id="btn-proxima" class="btn green" onclick="emitir('toggle_pronto')">Pronto para próxima</button>
+                <span id="contador-prontos-fim" class="contador"></span>
+                <button id="btn-encerrar" class="btn red" onclick="emitir('toggle_encerrar')">Encerrar partida</button>
+                <span id="contador-encerrar" class="contador" style="color:#ef4444;"></span>
+              </div>
+              <div class="countdown-banner contagem hidden"></div>
+            </div>
+          </div>
+
+          <div id="fase-fim" class="hidden">
+            <div class="podio-grid" id="ui-podio"></div>
+            <div id="ui-perdedor" class="perdedor-box hidden"></div>
+            <div style="text-align:center;"><button class="btn green" onclick="emitir('nova_partida')">Nova Partida</button></div>
+          </div>
+        </div>
+
+        <div id="ui-timer-box" class="timer-wrapper hidden">
+          <div class="timer-circle" id="timer-circle"><div class="timer-inner" id="timer-texto">1:30</div></div>
+          <div class="timer-label" id="timer-label"></div>
+        </div>
+      </div>
+      <div class="players-bar" id="ui-jogadores"></div>
+    </div>
+  </div>
+
+  <script>
+    const socket = io();
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s).replace(/[&<>"']/g, c =>
+      ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+    const mostrar = (el, sim) => el.classList.toggle("hidden", !sim);
+    const emitir = (evento, dados) => dados ? socket.emit(evento, dados) : socket.emit(evento);
+
+    let meuId = "", meuNome = "", faseAtual = "LOBBY", rodadaAtual = 0;
+    let jaRespondeu = false, jaVotou = false, votoSelecionado = null, ultimoSeq = 0, ultimaLista = "";
+
+    // Identificador desta aba, para voltar à partida após cair ou recarregar
+    const novoToken = () => Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-");
+    let token = novoToken();
+    try {
+      token = sessionStorage.getItem("token") || token;
+      sessionStorage.setItem("token", token);
+      meuNome = sessionStorage.getItem("nome") || "";
+    } catch (e) {}
+
+    // ---- Sons gerados pelo navegador (sem arquivos) ----
+    let audio = null, mudo = false;
+    try { mudo = localStorage.getItem("mudo") === "1"; } catch (e) {}
+
+    // O navegador só libera áudio depois de um toque, clique ou tecla
+    function liberarAudio() {
+      const Contexto = window.AudioContext || window.webkitAudioContext;
+      if (!Contexto) return;
+      if (!audio) audio = new Contexto();
+      if (audio.state !== "running") audio.resume();
+    }
+    ["pointerdown", "touchend", "keydown"].forEach(ev => document.addEventListener(ev, liberarAudio));
+
+    function tom(freq, duracao, atraso = 0, tipo = "triangle") {
+      if (mudo || !audio || audio.state !== "running") return;
+      const inicio = audio.currentTime + atraso;
+      const osc = audio.createOscillator(), volume = audio.createGain();
+      osc.type = tipo;
+      osc.frequency.value = freq;
+      volume.gain.setValueAtTime(0.15, inicio);
+      volume.gain.exponentialRampToValueAtTime(0.001, inicio + duracao);
+      osc.connect(volume).connect(audio.destination);
+      osc.start(inicio);
+      osc.stop(inicio + duracao);
+    }
+    const melodia = (notas, passo, duracao) => notas.forEach((f, i) => tom(f, duracao, i * passo));
+    const sons = {
+      tique:    () => tom(880, 0.08, 0, "square"),
+      escrever: () => melodia([523, 784], 0.12, 0.25),
+      votar:    () => melodia([784, 523], 0.12, 0.25),
+      pontos:   () => melodia([659, 880, 1175], 0.09, 0.2),
+      podio:    () => melodia([523, 659, 784, 1047, 784, 1047], 0.16, 0.35),
+    };
+
+    const iconeSom = () => $("btn-som").innerText = mudo ? "🔇" : "🔊";
+    iconeSom();
+    $("btn-som").addEventListener("click", () => {
+      mudo = !mudo;
+      try { localStorage.setItem("mudo", mudo ? "1" : "0"); } catch (e) {}
+      iconeSom();
+      liberarAudio();
+      setTimeout(sons.pontos, 100);
+    });
+
+    function entrar() {
+      meuNome = $("input-nome").value.trim();
+      if (!meuNome) return;
+      $("erro-entrada").innerText = "";
+      emitir("entrar", { nome: meuNome, token });
+    }
+
+    socket.on("connect", () => {
+      mostrar($("aviso-conexao"), false);
+      if (meuNome) emitir("entrar", { nome: meuNome, token });
+    });
+    socket.on("disconnect", () => mostrar($("aviso-conexao"), true));
+
+    socket.on("entrou", data => {
+      meuId = data.id;
+      try { sessionStorage.setItem("nome", meuNome); } catch (e) {}
+      mostrar($("tela-login"), false);
+      mostrar($("tela-jogo"), true);
+    });
+
+    socket.on("erro_entrada", data => {
+      meuNome = "";
+      mostrar($("tela-jogo"), false);
+      mostrar($("tela-login"), true);
+      $("erro-entrada").innerText = data.msg;
+    });
+
+    function statusVoto(msg, erro) {
+      $("status-voto").className = erro ? "status-msg error" : "status-msg";
+      $("status-voto").innerText = msg;
+    }
+    socket.on("erro_voto", data => statusVoto(data.msg, true));
+
+    $("input-nome").addEventListener("keydown", e => {
+      if (e.key === "Enter") { e.preventDefault(); entrar(); }
+    });
+    $("input-blefe").addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviarResposta(); }
+    });
+
+    const contarLetras = () => $("contador-letras").innerText = `${$("input-blefe").value.length}/200`;
+    $("input-blefe").addEventListener("input", contarLetras);
+
+    function definirLimite(limite) { emitir("definir_limite_rodadas", { limite }); }
+    function toggleValidar(id) { emitir("toggle_validar", { id }); }
+
+    function enviarResposta() {
+      const texto = $("input-blefe").value.trim();
+      if (!texto || jaRespondeu || !socket.connected) return;
+      emitir("enviar_resposta", { texto });
+      jaRespondeu = true;
+      $("input-blefe").disabled = $("btn-enviar-resposta").disabled = true;
+      $("status-escrever").innerText = "Resposta enviada! Aguardando os outros...";
+    }
+
+    function selecionarOpcao(id, minha) {
+      if (jaVotou) return;
+      if (minha) return statusVoto("Você não pode votar na sua opção.", true);
+      votoSelecionado = id;
+      $("btn-confirmar-voto").disabled = false;
+      statusVoto(`Você selecionou a opção ${id}. Clique em "Confirmar voto".`);
+      document.querySelectorAll(".option-card").forEach(c =>
+        c.classList.toggle("selecionada", c.dataset.id === id));
+    }
+
+    function confirmarVoto() {
+      if (jaVotou || !votoSelecionado || !socket.connected) return;
+      emitir("enviar_voto", { id: votoSelecionado });
+      jaVotou = true;
+      $("btn-confirmar-voto").disabled = true;
+    }
+
+    socket.on("atualizar_timer", data => {
+      $("timer-texto").innerText = `${Math.floor(data.tempo / 60)}:${String(data.tempo % 60).padStart(2, "0")}`;
+      $("timer-circle").style.setProperty("--pct", `${data.tempo / data.total * 100}%`);
+      // Bipe nos últimos 10s só para quem ainda não respondeu ou votou
+      const falta = (faseAtual === "ESCREVER" && !jaRespondeu) || (faseAtual === "VOTAR" && !jaVotou);
+      if (falta && data.tempo <= 10) sons.tique();
+      // Envia o que estiver digitado antes de o tempo acabar
+      if (faseAtual === "ESCREVER" && data.tempo <= 1) enviarResposta();
+    });
+
+    const pts = n => `${n} pt${n === 1 ? "" : "s"}`;
+
+    function htmlOpcao(o, st) {
+      const res = st.fase === "RESULTADO";
+      const euValidei = o.validacoes.includes(meuId);
+      const podeValidar = res && !o.oficial && !o.validado && (st.total_jogadores <= 2 || !o.minha);
+      const classes = ["option-card",
+        !res && votoSelecionado === o.id ? "selecionada" : "",
+        o.oficial ? "oficial" : ""].join(" ");
+      let aviso = "";
+      if (res && !o.oficial && !o.validado) {
+        if (o.minha && st.total_jogadores > 2) aviso = `Aguardando validação dos outros (${o.validacoes.length}/${st.meta_validar})`;
+        else if (euValidei) aviso = "Aguardando validação";
+      }
+      const clique = res ? "" : `onclick="selecionarOpcao('${o.id}', ${o.minha})"`;
+      const votos = o.votantes.length
+        ? `<div class="votos-box"><span>VOTOS:</span>${o.votantes.map(n => `<span class="voto-chip">${esc(n)}</span>`).join("")}</div>` : "";
+      return `
+        <div class="${classes}" data-id="${o.id}" ${clique}>
+          <div class="option-letter letter-${o.id}">${o.id}</div>
+          <div class="option-body">
+            <div class="option-text">${esc(o.texto)}</div>
+            ${aviso ? `<div class="validado" style="color:#6366F1;">${aviso}</div>` : ""}
+            ${res && o.validado ? `<div class="validado">✅ Validado (+5 pts)</div>` : ""}
+          </div>
+          ${res ? `<div class="meta-tags">${votos}<span class="author-badge ${o.oficial ? "verdadeira" : ""}">${esc(o.autor)}</span></div>` : ""}
+          ${podeValidar ? `<div class="validar-col">
+            <button class="btn btn-validar ${euValidei ? "orange" : "green"}" onclick="toggleValidar('${o.id}')">${euValidei ? "Cancelar" : "Validar"}</button>
+            <span class="validar-count">${o.validacoes.length}/${st.meta_validar}</span>
+          </div>` : ""}
+        </div>`;
+    }
+
+    socket.on("estado_jogo", st => {
+      const eu = st.jogadores.find(j => j.id === meuId);
+      if (!eu) return;
+      const mudouFase = faseAtual !== st.fase;
+      faseAtual = st.fase;
+      if (mudouFase && st.fase === "ESCREVER") sons.escrever();
+      if (mudouFase && st.fase === "VOTAR") sons.votar();
+      if (mudouFase && st.fase === "FIM_DE_JOGO") sons.podio();
+      const limite = st.limite_rodadas;
+
+      if (st.rodada !== rodadaAtual) {
+        rodadaAtual = st.rodada;
+        $("input-blefe").value = "";
+        contarLetras();
+        votoSelecionado = null;
+        statusVoto("");
+      }
+      jaRespondeu = eu.respondeu;
+      jaVotou = eu.votou;
+      if (st.meu_voto) votoSelecionado = st.meu_voto;
+
+      $("ui-rodada").innerText = `${String(st.rodada).padStart(2, "0")}/${limite}`;
+      [12, 16, 25].forEach(v => $(`btn-lim-${v}`).className = v === limite ? "btn btn-limite" : "btn btn-limite gray");
+
+      const ganhos = {};
+      st.historico_pontos.filter(ev => ev.seq > ultimoSeq)
+        .forEach(ev => ganhos[ev.pid] = (ganhos[ev.pid] || 0) + ev.pontos);
+      st.historico_pontos.forEach(ev => ultimoSeq = Math.max(ultimoSeq, ev.seq));
+
+      if (ganhos[meuId]) sons.pontos();
+
+      $("ui-jogadores").innerHTML = st.jogadores.map(j => {
+        const marcas =
+          (st.fase === "ESCREVER" && j.respondeu) || (st.fase === "VOTAR" && j.votou) ? " ✔️" :
+          (st.fase === "LOBBY" || st.fase === "RESULTADO") ? (j.pronto ? " ✅" : j.encerrar ? " 🏁" : "") : "";
+        const anim = ganhos[j.id] ? `<span class="float-pts">+${pts(ganhos[j.id])}</span>` : "";
+        return `<span class="player-pill">${anim}👤 ${esc(j.nome)}: <strong>${pts(j.pontos)}</strong>${marcas}</span>`;
+      }).join("");
+
+      $("contador-prontos").innerText = $("contador-prontos-fim").innerText = `${st.total_prontos}/${st.total_jogadores} prontos`;
+      $("contador-envios").innerText = `${st.jogadores.filter(j => j.respondeu).length}/${st.total_jogadores} enviaram`;
+      $("contador-votos").innerText = `${st.jogadores.filter(j => j.votou).length}/${st.total_jogadores} votaram`;
+      $("contador-encerrar").innerText = `${st.total_encerrar}/${st.total_jogadores} querem encerrar`;
+
+      $("btn-pronto").innerText = eu.pronto ? "Cancelar Pronto" : "Pronto";
+      $("btn-proxima").innerText = eu.pronto ? "Cancelar Pronto" : (st.rodada >= limite ? "Ver Pódio Final" : "Pronto para próxima");
+      $("btn-pronto").className = $("btn-proxima").className = eu.pronto ? "btn orange" : "btn green";
+      $("btn-encerrar").innerText = eu.encerrar ? "Cancelar encerrar" : "Encerrar partida";
+      $("btn-encerrar").className = eu.encerrar ? "btn orange" : "btn red";
+
+      document.querySelectorAll(".contagem").forEach(el => {
+        el.innerText = st.contagem_texto;
+        mostrar(el, st.contagem_texto);
+      });
+
+      const escrever = st.fase === "ESCREVER", votar = st.fase === "VOTAR", res = st.fase === "RESULTADO";
+      mostrar($("fase-lobby"), st.fase === "LOBBY");
+      mostrar($("fase-escrever"), escrever);
+      mostrar($("fase-opcoes"), votar || res);
+      mostrar($("fase-fim"), st.fase === "FIM_DE_JOGO");
+      mostrar($("ui-timer-box"), escrever || votar);
+      mostrar($("area-confirmar-voto"), votar);
+      mostrar($("area-proxima"), res);
+      mostrar($("area-resumo-pontos"), res && st.historico_pontos.length);
+      $("timer-label").innerText = escrever ? "TEMPO PRA ESCREVER" : "TEMPO PRA VOTAR";
+
+      if (st.fase === "LOBBY") {
+        ultimoSeq = 0;
+        $("ui-palavra").innerText = "AGUARDANDO";
+        $("ui-classe").innerText = "(lobby)";
+      } else if (st.fase === "FIM_DE_JOGO") {
+        $("ui-palavra").innerText = "FIM DE JOGO";
+        $("ui-classe").innerText = "(pódio final)";
+      } else if (st.palavra) {
+        $("ui-palavra").innerText = st.palavra.palavra;
+        $("ui-classe").innerText = `(${st.palavra.classe})`;
+      }
+
+      if (escrever) {
+        $("input-blefe").disabled = $("btn-enviar-resposta").disabled = jaRespondeu;
+        mostrar($("btn-cancelar-resposta"), jaRespondeu);
+        $("status-escrever").innerText = !jaRespondeu ? "" :
+          st.todos_enviaram ? "Todos enviaram! A votação começa em 3 segundos..." : "Resposta enviada! Aguardando os outros...";
+      }
+
+      if (votar) {
+        $("btn-confirmar-voto").disabled = jaVotou || !votoSelecionado;
+        $("btn-confirmar-voto").innerText = jaVotou ? "Voto confirmado!" : "Confirmar voto";
+        if (jaVotou) statusVoto(`Voto confirmado na opção ${votoSelecionado}! Aguardando os outros...`);
+      }
+
+      if (res) {
+        statusVoto("");
+        $("lista-resumo-pontos").innerHTML = st.historico_pontos.map(ev => `
+          <div class="ponto-item">
+            <span><strong>${esc(ev.nome)}</strong>: ${esc(ev.motivo)}</span>
+            <span class="ponto-badge">+${pts(ev.pontos)}</span>
+          </div>`).join("");
+      }
+
+      // Só redesenha se algo mudou, para não trocar o botão no meio de um toque
+      const htmlLista = st.opcoes.map(o => htmlOpcao(o, st)).join("");
+      if (htmlLista !== ultimaLista) $("lista-opcoes").innerHTML = ultimaLista = htmlLista;
+
+      if (st.fase === "FIM_DE_JOGO") {
+        const medalhas = ["🥇 1º LUGAR", "🥈 2º LUGAR", "🥉 3º LUGAR"];
+        // Mesma pontuação = mesma colocação
+        const posicao = j => st.ranking.filter(x => x.pontos > j.pontos).length;
+        $("ui-podio").innerHTML = st.ranking.filter(j => posicao(j) < 3).map(j => `
+          <div class="podio-card podio-${posicao(j) + 1}">
+            <div class="podio-pos">${medalhas[posicao(j)]}</div>
+            <div class="podio-nome">${esc(j.nome)}</div>
+            <div class="podio-pts">${pts(j.pontos)}</div>
+          </div>`).join("");
+        const menor = Math.min(...st.ranking.map(j => j.pontos));
+        const ultimos = st.ranking.filter(j => j.pontos === menor);
+        const temPerdedor = ultimos.length < st.ranking.length;
+        mostrar($("ui-perdedor"), temPerdedor);
+        if (temPerdedor) $("ui-perdedor").innerText =
+          `💀 ${ultimos.length > 1 ? "Perdedores" : "Perdedor"} da partida: ${ultimos.map(j => j.nome).join(", ")} (${pts(menor)})`;
+      }
+    });
+  </script>
+</body>
+</html>
